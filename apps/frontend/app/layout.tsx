@@ -14,9 +14,14 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "University Student Portal",
+  title: "ModernSystemX",
   description: "Student registration and academic management system",
   generator: "v0.app",
+  icons: {
+    icon: "/mam-favicon.ico",        // main favicon
+    shortcut: "/mam-favicon.ico",    // shortcut icon (used by some browsers)
+    apple: "/mam-favicon.ico",       // for Apple devices
+  },
 };
 
 export default function RootLayout({

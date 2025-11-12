@@ -71,16 +71,15 @@ export default function LoginPage() {
         {/* University Header */}
         <div className="text-center mb-8">
           <div className="flex items-center justify-center mb-4">
-            <div className="bg-primary p-3 rounded-full">
-              <GraduationCap className="h-8 w-8 text-primary-foreground" />
+            <div className="bg-info p-3 rounded-full">
+            <img
+  src="/mam-logo.png"  // replace with your image path
+  alt="Settings"
+  className="h-40 w-80"
+/>
+
             </div>
           </div>
-          <h1 className="text-3xl font-serif font-bold text-foreground mb-2">
-            Modern Academy
-          </h1>
-          <p className="text-muted-foreground font-medium">
-            Student Portal System
-          </p>
         </div>
 
         {/* Login Card */}
@@ -199,7 +198,7 @@ export default function LoginPage() {
 
         {/* Footer */}
         <div className="text-center mt-8 text-xs text-muted-foreground">
-          <p>© 2024 Modern Academy. All rights reserved.</p>
+          <p>© 2025 Modern Academy. All rights reserved.</p>
           <p className="mt-1">
             By logging in, you agree to our{" "}
             <a href="#" className="text-secondary hover:underline">

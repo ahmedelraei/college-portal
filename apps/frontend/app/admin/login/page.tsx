@@ -90,16 +90,15 @@ export default function AdminLoginPage() {
         {/* Admin Header */}
         <div className="text-center mb-8">
           <div className="flex items-center justify-center mb-4">
-            <div className="bg-secondary p-3 rounded-full">
-              <Settings className="h-8 w-8 text-secondary-foreground" />
+            <div className="bg-info p-3 ">
+            <img
+  src="/mam-logo.png"  // replace with your image path
+  alt="Settings"
+  className="h-40 w-80"
+/>
+
             </div>
           </div>
-          <h1 className="text-3xl font-serif font-bold text-foreground mb-2">
-            Modern Academy
-          </h1>
-          <p className="text-muted-foreground font-medium">
-            Administrative Portal
-          </p>
         </div>
 
         {/* Admin Login Card */}
@@ -207,7 +206,7 @@ export default function AdminLoginPage() {
 
         {/* Footer */}
         <div className="text-center mt-8 text-xs text-muted-foreground">
-          <p>© 2024 Modern Academy. All rights reserved.</p>
+          <p>© 2025 Modern Academy. All rights reserved.</p>
           <p className="mt-1">
             Administrative access is monitored and logged for security purposes.
           </p>
