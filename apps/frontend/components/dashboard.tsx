@@ -130,18 +130,18 @@ export function Dashboard() {
               Semester {currentYear}
             </p>
             <p className="text-sm text-muted-foreground mt-1">
-              Registration Period: October 1 - 7, 2024
+              Registration Period: October 1 - 7, 2025
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <Button variant="outline" size="sm">
+            {/* <Button variant="outline" size="sm">
               <Bell className="h-4 w-4 mr-2" />
               Notifications
             </Button>
             <Button variant="outline" size="sm">
               <Settings className="h-4 w-4 mr-2" />
               Settings
-            </Button>
+            </Button> */}
             <Button variant="outline" size="sm" onClick={handleLogout}>
               <LogOut className="h-4 w-4 mr-2" />
               Logout

@@ -237,7 +237,12 @@ export default function AdminPanelPage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-3">
-                <Settings className="h-12 w-12 text-accent" />
+              <img
+  src="/mam-logo.png"   // replace with your image path
+  alt="Settings"
+  className="h-12 w-12"
+/>
+
                 <div>
                   <h1 className="text-2xl font-serif font-bold">
                     Modern Academy

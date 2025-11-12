@@ -654,7 +654,7 @@ export default function CoursesPage() {
                         className={`w-12 h-12 rounded-full flex items-center justify-center ${
                           paymentMethod === "card"
                             ? "bg-primary text-primary-foreground"
-                            : "bg-secondary"
+                            : "bg-white"
                         }`}
                       >
                         <CreditCard className="h-6 w-6" />
@@ -720,7 +720,7 @@ export default function CoursesPage() {
                         className={`w-12 h-12 rounded-full flex items-center justify-center ${
                           paymentMethod === "cash"
                             ? "bg-primary text-primary-foreground"
-                            : "bg-secondary"
+                            : "bg-white"
                         }`}
                       >
                         <Wallet className="h-6 w-6" />
@@ -751,7 +751,7 @@ export default function CoursesPage() {
                         className={`w-12 h-12 rounded-full flex items-center justify-center ${
                           paymentMethod === "bank"
                             ? "bg-primary text-primary-foreground"
-                            : "bg-secondary"
+                            : "bg-white"
                         }`}
                       >
                         <Building className="h-6 w-6" />
