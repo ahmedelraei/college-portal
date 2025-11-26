@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Header } from "@/components/header";
 import { Navigation } from "@/components/navigation";
 import { Dashboard } from "@/components/dashboard";
+import { ChatWidget } from '@/components/chat-widget';
 
 export default function HomePage() {
   const { user, isAuthenticated, isLoading } = useAuth();

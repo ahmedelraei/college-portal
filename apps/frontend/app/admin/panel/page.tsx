@@ -237,7 +237,11 @@ export default function AdminPanelPage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-3">
-                <Settings className="h-12 w-12 text-accent" />
+              <img
+  src="/mam-logo.png"   // replace with your image path
+  alt="Settings"
+  className="h-12 w-20"
+/>
                 <div>
                   <h1 className="text-2xl font-serif font-bold">
                     Modern Academy
@@ -293,15 +297,15 @@ export default function AdminPanelPage() {
                   </div>
                   <div>
                     <CardTitle className="text-xl font-serif">
-                      Course Registration Control
+                      Registration Control
                     </CardTitle>
-                    <CardDescription className="text-base mt-1">
-                      Enable or disable student course registration system-wide
-                    </CardDescription>
+                   <CardDescription className="text-base mt-1">
+                   “Control Registration Time — Allow Online Registration or Require Office Visit”
+                    </CardDescription> 
                   </div>
                 </div>
                 <div className="flex items-center gap-4">
-                  <div className="text-right">
+                  <div className="text-center">
                     <p className="text-sm font-medium text-muted-foreground">
                       Status
                     </p>
@@ -342,7 +346,7 @@ export default function AdminPanelPage() {
                 <p>
                   {isRegistrationEnabled
                     ? "Students can currently register for courses. Toggle off to prevent new registrations."
-                    : "Course registration is disabled. Students cannot register for new courses until you enable it."}
+                    : "Course registration is Now disabled. Students cannot register for new courses until you enable it."}
                 </p>
               </div>
             </CardContent>

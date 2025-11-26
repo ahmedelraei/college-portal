@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { ChatWidget } from '@/components/chat-widget';
 import {
   Select,
   SelectContent,
@@ -29,6 +30,7 @@ import {
   Wallet,
   Building,
   Lock,
+  ExternalLink,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { GET_AVAILABLE_COURSES_QUERY } from "@/lib/graphql/courses";
@@ -63,17 +65,24 @@ export default function CoursesPage() {
     "browse"
   );
   const [registrationResult, setRegistrationResult] = useState<any>(null);
-  const [paymentMethod, setPaymentMethod] = useState<"card" | "cash" | "bank">(
-    "card"
+  const [paymentMethod, setPaymentMethod] = useState<"paymob" | "card" | "cash" | "bank">(
+    "paymob"
   );
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [isProcessingCallback, setIsProcessingCallback] = useState(false);
 
-  // Current semester/year (you can make this dynamic)
+  // Paymob Configuration
+  const PAYMOB_CONFIG = {
+    apiKey: "ZXlKaGJHY2lPaUpJVXpVeE1pSXNJblI1Y0NJNklrcFhWQ0o5LmV5SmpiR0Z6Y3lJNklrMWxjbU5vWVc1MElpd2ljSEp2Wm1sc1pWOXdheUk2TVRFd09ESTVPQ3dpYm1GdFpTSTZJbWx1YVhScFlXd2lmUS5LWlVLMG9PWjAxa3dNeE81TlNzUHNueUlac2g0MmJ3THc1S01CblZaVUNmRnNPV3VaQkk5T3Q2VmVCSDhUTm0xT2ppVGdZbjk3cE1za3dDWV9DSDlYUQ==",
+    integrationId: "5404642",
+    iframeId: "981177"
+  };
+
+  // Current semester/year
   const currentSemester = "winter";
   const currentYear = 2025;
-  const pricePerCreditHour = 525.5; // 525.5 EGP per credit hour
+  const pricePerCreditHour = 525.5;
 
-  // All hooks must be called at the top before any conditional returns
   const {
     data: coursesData,
     loading: coursesLoading,
@@ -103,15 +112,182 @@ export default function CoursesPage() {
         };
         setRegistrationResult(registrationData);
         setStep("success");
-        toast.success("Successfully registered for all courses!");
+        setIsProcessingCallback(false);
+        toast.success("Successfully registered for Selected courses!");
       },
       onError: (error) => {
+        setIsProcessingCallback(false);
         toast.error(error.message || "Registration failed");
       },
     }
   );
 
-  // Handle authentication redirects
+  // Handle Paymob callback on component mount and page visibility changes
+  useEffect(() => {
+    const handlePaymobCallback = async () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      
+      // Check if this is a Paymob callback by looking for any Paymob-specific parameters
+      const hasPaymobParams = urlParams.has('success') || 
+                              urlParams.has('txn_response_code') || 
+                              urlParams.has('id') || 
+                              urlParams.has('hmac') ||
+                              urlParams.has('order') ||
+                              urlParams.has('merchant_order_id');
+      
+      if (!hasPaymobParams) return;
+
+      const storedData = localStorage.getItem('pending_registration');
+      
+      if (!storedData) {
+        // Check if we should show a manual verification option
+        if (urlParams.has('success') || urlParams.has('txn_response_code')) {
+          const success = urlParams.get('success');
+          const txnResponseCode = urlParams.get('txn_response_code');
+          const orderId = urlParams.get('order') || urlParams.get('id');
+          
+          if (success === 'true' || txnResponseCode === 'APPROVED') {
+            toast.error(`Payment completed but registration data not found. Order ID: ${orderId}. Please contact support.`);
+          }
+        }
+        window.history.replaceState({}, '', '/courses');
+        return;
+      }
+
+      try {
+        // Show loading immediately when we detect callback
+        setIsProcessingCallback(true);
+        
+        const registrationData = JSON.parse(storedData);
+        
+        // Log all URL parameters for debugging (helpful for development)
+        console.log('Paymob callback URL parameters:', Object.fromEntries(urlParams));
+        
+        // Paymob sends different parameters based on payment status
+        const success = urlParams.get('success');
+        const txnResponseCode = urlParams.get('txn_response_code');
+        const pending = urlParams.get('pending');
+        const orderId = urlParams.get('id') || urlParams.get('order');
+        const merchantOrderId = urlParams.get('merchant_order_id');
+        
+        // Verify this is our order
+        if (merchantOrderId && !merchantOrderId.includes(registrationData.orderId.toString())) {
+          console.log('Order ID mismatch:', { merchantOrderId, storedOrderId: registrationData.orderId });
+        }
+        
+        // Check for successful payment
+        const isPaymentSuccessful = success === 'true' || 
+                                     success === 'TRUE' || 
+                                     txnResponseCode === 'APPROVED' ||
+                                     txnResponseCode === 'approved' ||
+                                     txnResponseCode === 'SUCCESS' ||
+                                     (pending === 'false' && orderId);
+
+        const isPaymentPending = pending === 'true' || pending === 'TRUE';
+        const isPaymentFailed = success === 'false' || success === 'FALSE';
+        
+        console.log('Payment status:', { 
+          success, 
+          txnResponseCode, 
+          pending, 
+          isPaymentSuccessful, 
+          isPaymentPending,
+          isPaymentFailed 
+        });
+        
+        if (isPaymentSuccessful) {
+          setIsProcessingPayment(true);
+          setPaymentMethod('paymob');
+          setSelectedCourses(registrationData.courses);
+          
+          toast.success(`Payment of ${registrationData.totalPrice.toFixed(2)} EGP processed successfully via Paymob!`);
+
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+
+          await bulkRegister({
+            variables: {
+              bulkRegisterInput: {
+                courseIds: registrationData.courseIds,
+                semester: currentSemester,
+                year: currentYear,
+              },
+            },
+          });
+
+          localStorage.removeItem('pending_registration');
+        } else if (isPaymentPending) {
+          toast.info('Payment is pending. Please wait for confirmation or contact support.');
+          setIsProcessingCallback(false);
+          // Don't remove pending registration yet in case payment completes
+        } else if (isPaymentFailed) {
+          toast.error('Payment was declined or cancelled. Please try again.');
+          localStorage.removeItem('pending_registration');
+          setIsProcessingCallback(false);
+        } else {
+          // Unknown status - be cautious
+          toast.warning('Payment status unclear. Please check with support if you completed payment.');
+          setIsProcessingCallback(false);
+          // Keep the pending registration for now
+        }
+        
+        setIsProcessingPayment(false);
+        window.history.replaceState({}, '', '/courses');
+        
+      } catch (error: any) {
+        console.error('Error processing Paymob callback:', error);
+        toast.error('Failed to process registration: ' + error.message);
+        setIsProcessingPayment(false);
+        setIsProcessingCallback(false);
+        // Don't remove pending registration on error - might be transient
+      }
+    };
+
+    // Run callback handler on mount
+    handlePaymobCallback();
+
+    // Listen for page visibility changes (when user returns to tab)
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        // Page became visible - check for pending payment again
+        handlePaymobCallback();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    // Listen for storage events (when localStorage changes in another tab)
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'pending_registration' && !e.newValue) {
+        // Pending registration was cleared in another tab
+        window.location.reload();
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [bulkRegister, currentSemester, currentYear]);
+
+  // Clean up old pending registrations (older than 24 hours)
+  useEffect(() => {
+    const storedData = localStorage.getItem('pending_registration');
+    if (storedData) {
+      try {
+        const data = JSON.parse(storedData);
+        const hoursSinceCreation = (Date.now() - data.timestamp) / (1000 * 60 * 60);
+        
+        if (hoursSinceCreation > 24) {
+          localStorage.removeItem('pending_registration');
+        }
+      } catch (error) {
+        localStorage.removeItem('pending_registration');
+      }
+    }
+  }, []);
+
   useEffect(() => {
     if (!authLoading) {
       if (!isAuthenticated) {
@@ -122,26 +298,25 @@ export default function CoursesPage() {
     }
   }, [authLoading, isAuthenticated, user, router]);
 
-  // Calculate totals
   const totalCreditHours = selectedCourses.reduce(
     (sum, course) => sum + course.creditHours,
     0
   );
   const totalPrice = totalCreditHours * pricePerCreditHour;
 
-  // Show loading while checking auth
-  if (authLoading) {
+  if (authLoading || isProcessingCallback) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading...</p>
+          <p className="text-muted-foreground">
+            {isProcessingCallback ? "Processing your payment..." : "Loading..."}
+          </p>
         </div>
       </div>
     );
   }
 
-  // Return null while redirecting
   if (!isAuthenticated || user?.role === "admin") {
     return null;
   }
@@ -184,12 +359,10 @@ export default function CoursesPage() {
   const isRegistrationEnabled =
     registrationStatusData?.isRegistrationEnabled ?? true;
 
-  // Get registered course IDs
   const registeredCourseIds = registrations
     .filter((reg) => !reg.isDropped)
     .map((reg) => reg.course.id);
 
-  // Filter courses
   const filteredCourses = courses.filter((course: Course) => {
     const matchesSearch =
       course.courseName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -212,7 +385,6 @@ export default function CoursesPage() {
       setSelectedCourses(selectedCourses.filter((c) => c.id !== course.id));
       toast.info(`Removed ${course.courseName} from cart`);
     } else {
-      // Check credit hour limit
       const newTotal = totalCreditHours + course.creditHours;
       if (newTotal > 18) {
         toast.error(
@@ -237,18 +409,142 @@ export default function CoursesPage() {
     setStep("payment");
   };
 
-  const handlePayment = async () => {
+  const initiatePaymobPayment = async () => {
     setIsProcessingPayment(true);
+    
+    try {
+      toast.info("Initializing Paymob payment...");
+      
+      const baseUrl = window.location.origin;
+      const callbackUrl = `${baseUrl}/courses`;
+      
+      // Step 1: Get authentication token
+      const authResponse = await fetch('https://accept.paymob.com/api/auth/tokens', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          api_key: PAYMOB_CONFIG.apiKey
+        })
+      });
 
-    // Simulate payment processing delay (2-3 seconds)
+      const authData = await authResponse.json();
+      const authToken = authData.token;
+
+      if (!authToken) {
+        throw new Error('Failed to get auth token from Paymob');
+      }
+
+      // Step 2: Create order
+      const orderResponse = await fetch('https://accept.paymob.com/api/ecommerce/orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          auth_token: authToken,
+          delivery_needed: "false",
+          amount_cents: Math.round(totalPrice * 100),
+          currency: "EGP",
+          merchant_order_id: `REG_${Date.now()}`,
+          items: selectedCourses.map((course) => ({
+            name: course.courseName,
+            amount_cents: Math.round(course.creditHours * pricePerCreditHour * 100),
+            description: course.description,
+            quantity: 1
+          }))
+        })
+      });
+
+      const orderData = await orderResponse.json();
+      const orderId = orderData.id;
+
+      if (!orderId) {
+        throw new Error('Failed to create order on Paymob');
+      }
+
+      // Store registration data before redirect
+      const registrationData = {
+        courseIds: selectedCourses.map(c => c.id),
+        courses: selectedCourses,
+        totalPrice,
+        totalCreditHours,
+        orderId,
+        timestamp: Date.now()
+      };
+      
+      localStorage.setItem('pending_registration', JSON.stringify(registrationData));
+
+      // Step 3: Get payment token
+      const paymentKeyResponse = await fetch('https://accept.paymob.com/api/acceptance/payment_keys', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          auth_token: authToken,
+          amount_cents: Math.round(totalPrice * 100),
+          expiration: 3600,
+          order_id: orderId,
+          billing_data: {
+            email: user?.email || "student@example.com",
+            first_name: user?.firstName || "Student",
+            last_name: user?.lastName || "User",
+            phone_number: "+20100000000",
+            apartment: "NA",
+            floor: "NA",
+            street: "NA",
+            building: "NA",
+            shipping_method: "NA",
+            postal_code: "NA",
+            city: "Cairo",
+            country: "EG",
+            state: "NA"
+          },
+          currency: "EGP",
+          integration_id: parseInt(PAYMOB_CONFIG.integrationId),
+          redirection_url: callbackUrl
+        })
+      });
+
+      const paymentKeyData = await paymentKeyResponse.json();
+      const paymentToken = paymentKeyData.token;
+
+      if (!paymentToken) {
+        throw new Error('Failed to get payment token from Paymob');
+      }
+
+      // Step 4: Redirect to Paymob payment page
+      const iframeUrl = `https://accept.paymob.com/api/acceptance/iframes/${PAYMOB_CONFIG.iframeId}?payment_token=${paymentToken}`;
+
+      toast.success("Redirecting to Paymob payment gateway...");
+      
+      setTimeout(() => {
+        window.location.href = iframeUrl;
+      }, 1000);
+      
+    } catch (error: any) {
+      console.error('Paymob payment error:', error);
+      toast.error(error.message || 'Failed to initialize Paymob payment. Please try again.');
+      setIsProcessingPayment(false);
+      localStorage.removeItem('pending_registration');
+    }
+  };
+
+  const handlePayment = async () => {
+    if (paymentMethod === 'paymob') {
+      await initiatePaymobPayment();
+      return;
+    }
+
+    // Simulate payment for other methods
+    setIsProcessingPayment(true);
     await new Promise((resolve) => setTimeout(resolve, 2500));
-
-    // Simulate payment success
     toast.success(
       `Payment of ${totalPrice.toFixed(2)} EGP processed successfully via ${paymentMethod}!`
     );
 
-    // Now proceed with registration
     try {
       const courseIds = selectedCourses.map((course) => course.id);
       await bulkRegister({
@@ -268,219 +564,413 @@ export default function CoursesPage() {
   };
 
   const handleConfirmRegistration = async () => {
-    // This is now just for navigating to payment
     handleProceedToPayment();
   };
 
   const generatePDF = () => {
     if (!registrationResult) return;
-
-    // Create a simple HTML receipt and print it
+  
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
       toast.error("Please allow popups to download PDF");
       return;
     }
-
-    const html = `
-<!DOCTYPE html>
-<html>
-<head>
-  <title>Registration Receipt</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      max-width: 800px;
-      margin: 0 auto;
-      padding: 40px;
-      color: #333;
-    }
-    .header {
-      text-align: center;
-      border-bottom: 3px solid #4F46E5;
-      padding-bottom: 20px;
-      margin-bottom: 30px;
-    }
-    h1 {
-      color: #4F46E5;
-      margin: 0;
-    }
-    .date {
-      color: #666;
-      margin-top: 10px;
-    }
-    .section {
-      margin: 30px 0;
-    }
-    .section-title {
-      font-size: 18px;
-      font-weight: bold;
-      color: #4F46E5;
-      border-bottom: 2px solid #E5E7EB;
-      padding-bottom: 10px;
-      margin-bottom: 15px;
-    }
-    .course-item {
-      display: flex;
-      justify-content: space-between;
-      padding: 15px;
-      border: 1px solid #E5E7EB;
-      margin-bottom: 10px;
-      border-radius: 5px;
-    }
-    .course-info {
-      flex: 1;
-    }
-    .course-code {
-      font-weight: bold;
-      color: #4F46E5;
-    }
-    .course-name {
-      font-size: 16px;
-      margin: 5px 0;
-    }
-    .course-price {
-      text-align: right;
-      min-width: 120px;
-    }
-    .credit-hours {
-      font-weight: bold;
-    }
-    .price {
-      color: #059669;
-      font-size: 18px;
-    }
-    .summary {
-      background-color: #F3F4F6;
-      padding: 20px;
-      border-radius: 8px;
-      margin-top: 30px;
-    }
-    .summary-row {
-      display: flex;
-      justify-content: space-between;
-      padding: 10px 0;
-      border-bottom: 1px solid #D1D5DB;
-    }
-    .summary-row:last-child {
-      border-bottom: none;
-      font-size: 20px;
-      font-weight: bold;
-      padding-top: 15px;
-      margin-top: 10px;
-      border-top: 2px solid #4F46E5;
-    }
-    .total-label {
-      color: #4F46E5;
-    }
-    .total-amount {
-      color: #059669;
-    }
-    .footer {
-      margin-top: 50px;
-      text-align: center;
-      color: #666;
-      font-size: 14px;
-    }
-    @media print {
-      body {
-        padding: 20px;
-      }
-    }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <h1>Course Registration Receipt</h1>
-    <p class="date">${new Date(
-      registrationResult.registrationDate
-    ).toLocaleDateString("en-US", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    })}</p>
-    <p><strong>Semester:</strong> ${registrationResult.semester.charAt(0).toUpperCase() + registrationResult.semester.slice(1)} ${registrationResult.year}</p>
-    <p><strong>Student:</strong> ${user?.email || "Student"}</p>
-  </div>
-
-  <div class="section">
-    <div class="section-title">Registered Courses</div>
-    ${registrationResult.courses
-      .map(
-        (course: Course) => `
-      <div class="course-item">
-        <div class="course-info">
-          <div class="course-code">${course.courseCode}</div>
-          <div class="course-name">${course.courseName}</div>
-          <div>${course.description}</div>
-        </div>
-        <div class="course-price">
-          <div class="credit-hours">${course.creditHours} Credits</div>
-          <div class="price">${(course.creditHours * pricePerCreditHour).toFixed(2)} EGP</div>
-        </div>
-      </div>
-    `
-      )
-      .join("")}
-  </div>
-
-  <div class="summary">
-    <div class="summary-row">
-      <span>Total Credit Hours:</span>
-      <span class="credit-hours">${registrationResult.totalCreditHours}</span>
-    </div>
-    <div class="summary-row">
-      <span>Price per Credit Hour:</span>
-      <span>${pricePerCreditHour.toFixed(2)} EGP</span>
-    </div>
-    <div class="summary-row">
-      <span class="total-label">Total Amount:</span>
-      <span class="total-amount">${registrationResult.totalPrice.toFixed(2)} EGP</span>
-    </div>
-  </div>
-
-  <div class="section">
-    <div class="section-title">Payment Information</div>
-    <div style="background-color: #F3F4F6; padding: 20px; border-radius: 8px;">
-      <div style="display: flex; justify-content: space-between; padding: 8px 0;">
-        <span>Payment Method:</span>
-        <span style="font-weight: bold; text-transform: capitalize;">${paymentMethod === "card" ? "Credit/Debit Card" : paymentMethod === "cash" ? "Cash Payment" : "Bank Transfer"}</span>
-      </div>
-      <div style="display: flex; justify-content: space-between; padding: 8px 0;">
-        <span>Payment Status:</span>
-        <span style="color: #059669; font-weight: bold;">PAID</span>
-      </div>
-      <div style="display: flex; justify-content: space-between; padding: 8px 0;">
-        <span>Transaction Date:</span>
-        <span style="font-weight: bold;">${new Date().toLocaleDateString(
-          "en-US",
-          {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-          }
-        )}</span>
-      </div>
-    </div>
-  </div>
-
-  <div class="footer">
-    <p>This is an official registration receipt.</p>
-    <p>For questions, please contact the registrar's office.</p>
-  </div>
-
-  <script>
-    window.onload = function() {
-      window.print();
+  
+    const formatCurrency = (amount: number) => amount.toFixed(2) + " EGP";
+    
+    const formatDate = (dateString: string) => {
+      return new Date(dateString).toLocaleDateString("en-US", {
+        weekday: "long",
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      });
     };
-  </script>
-</body>
-</html>
+  
+    const formatDateTime = (date: Date) => {
+      return date.toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    };
+  
+    const getPaymentMethodDisplay = (method: string) => {
+      return method === "paymob" ? "Paymob (Online Payment)" :
+             method === "card" ? "Credit/Debit Card" : 
+             method === "cash" ? "Cash Payment" : 
+             "Bank Transfer";
+    };
+  
+    const semesterDisplay = registrationResult.semester.charAt(0).toUpperCase() + 
+                           registrationResult.semester.slice(1) + ' ' + 
+                           registrationResult.year;
+  
+    const totalCredits = registrationResult.courses.reduce((sum: number, c: Course) => sum + c.creditHours, 0);
+    const totalAmount = totalCredits * pricePerCreditHour;
+  
+    const coursesHTML = registrationResult.courses.map((course: Course) => {
+      const coursePrice = course.creditHours * pricePerCreditHour;
+      return `
+        <div class="item">
+          <div class="item-details">
+            <div class="item-name">${course.courseCode}</div>
+            <div class="item-meta" style="font-weight: 600; color: #111827; margin: 4px 0;">${course.courseName}</div>
+            <div class="item-meta">${course.description}</div>
+          </div>
+          <div class="item-price">
+            <div style="font-size: 13px; color: #6b7280; margin-bottom: 4px;">${course.creditHours} Credits</div>
+            <div>${formatCurrency(coursePrice)}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  
+    const html = `
+  <!DOCTYPE html>
+  <html lang="en">
+  <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>Course Registration Receipt</title>
+      <style>
+          * {
+              margin: 0;
+              padding: 0;
+              box-sizing: border-box;
+          }
+  
+          body {
+              font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+              background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+              min-height: 100vh;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              padding: 20px;
+              animation: fadeIn 0.5s ease-in;
+          }
+  
+          @keyframes fadeIn {
+              from { opacity: 0; }
+              to { opacity: 1; }
+          }
+  
+          .receipt-container {
+              background: white;
+              max-width: 480px;
+              width: 100%;
+              border-radius: 16px;
+              box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+              overflow: hidden;
+              animation: slideUp 0.6s ease-out;
+          }
+  
+          @keyframes slideUp {
+              from {
+                  transform: translateY(30px);
+                  opacity: 0;
+              }
+              to {
+                  transform: translateY(0);
+                  opacity: 1;
+              }
+          }
+  
+          .receipt-header {
+              background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+              color: white;
+              padding: 32px 24px;
+              text-align: center;
+          }
+  
+          .company-logo {
+              width: 60px;
+              height: 60px;
+              background: white;
+              border-radius: 12px;
+              margin: 0 auto 16px;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-size: 28px;
+              font-weight: bold;
+              color: #2563eb;
+              box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+          }
+  
+          .company-name {
+              font-size: 24px;
+              font-weight: 700;
+              margin-bottom: 4px;
+          }
+  
+          .company-tagline {
+              font-size: 14px;
+              opacity: 0.9;
+          }
+  
+          .receipt-body {
+              padding: 24px;
+          }
+  
+          .receipt-info {
+              display: grid;
+              grid-template-columns: 1fr 1fr;
+              gap: 16px;
+              margin-bottom: 24px;
+              padding-bottom: 24px;
+              border-bottom: 2px dashed #e5e7eb;
+          }
+  
+          .info-block {
+              display: flex;
+              flex-direction: column;
+          }
+  
+          .info-label {
+              font-size: 11px;
+              text-transform: uppercase;
+              color: #6b7280;
+              font-weight: 600;
+              letter-spacing: 0.5px;
+              margin-bottom: 4px;
+          }
+  
+          .info-value {
+              font-size: 15px;
+              color: #111827;
+              font-weight: 600;
+          }
+  
+          .items-section {
+              margin-bottom: 24px;
+          }
+  
+          .section-title {
+              font-size: 12px;
+              text-transform: uppercase;
+              color: #6b7280;
+              font-weight: 700;
+              letter-spacing: 0.5px;
+              margin-bottom: 16px;
+          }
+  
+          .item {
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              padding: 12px 0;
+              border-bottom: 1px solid #f3f4f6;
+          }
+  
+          .item:last-child {
+              border-bottom: none;
+          }
+  
+          .item-details {
+              flex: 1;
+          }
+  
+          .item-name {
+              font-size: 15px;
+              color: #111827;
+              font-weight: 600;
+              margin-bottom: 4px;
+          }
+  
+          .item-meta {
+              font-size: 13px;
+              color: #6b7280;
+          }
+  
+          .item-price {
+              font-size: 15px;
+              color: #111827;
+              font-weight: 700;
+              margin-left: 16px;
+              text-align: right;
+          }
+  
+          .totals-section {
+              padding-top: 24px;
+              border-top: 2px solid #e5e7eb;
+          }
+  
+          .total-row {
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              padding: 8px 0;
+          }
+  
+          .total-label {
+              font-size: 14px;
+              color: #6b7280;
+          }
+  
+          .total-value {
+              font-size: 14px;
+              color: #111827;
+              font-weight: 600;
+          }
+  
+          .final-total {
+              margin-top: 12px;
+              padding-top: 16px;
+              border-top: 2px solid #e5e7eb;
+          }
+  
+          .final-total .total-label {
+              font-size: 16px;
+              font-weight: 700;
+              color: #111827;
+          }
+  
+          .final-total .total-value {
+              font-size: 20px;
+              font-weight: 800;
+              color: #2563eb;
+          }
+  
+          .receipt-footer {
+              background: #f9fafb;
+              padding: 24px;
+              text-align: center;
+              border-top: 1px solid #e5e7eb;
+          }
+  
+          .thank-you {
+              font-size: 16px;
+              font-weight: 700;
+              color: #111827;
+              margin-bottom: 8px;
+          }
+  
+          .footer-text {
+              font-size: 13px;
+              color: #6b7280;
+              line-height: 1.6;
+          }
+  
+          .print-button {
+              background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+              color: white;
+              border: none;
+              padding: 12px 32px;
+              border-radius: 8px;
+              font-size: 14px;
+              font-weight: 600;
+              cursor: pointer;
+              margin-top: 16px;
+              transition: transform 0.2s, box-shadow 0.2s;
+              box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+          }
+  
+          .print-button:hover {
+              transform: translateY(-2px);
+              box-shadow: 0 6px 16px rgba(37, 99, 235, 0.4);
+          }
+  
+          .print-button:active {
+              transform: translateY(0);
+          }
+  
+          @media print {
+              body {
+                  background: white;
+                  padding: 0;
+              }
+  
+              .receipt-container {
+                  box-shadow: none;
+                  border-radius: 0;
+                  max-width: 100%;
+              }
+  
+              .print-button {
+                  display: none;
+              }
+          }
+  
+          @media (max-width: 480px) {
+              .receipt-info {
+                  grid-template-columns: 1fr;
+              }
+          }
+      </style>
+  </head>
+  <body>
+      <div class="receipt-container">
+          <div class="receipt-header">
+              <div class="company-logo">
+    <img src="mam-logo3.png" alt="MA Logo" />
+</div>
+              <div class="company-name">Modern Academy</div>
+              <div class="company-tagline">Academic Registration System</div>
+          </div>
+  
+          <div class="receipt-body">
+              <div class="receipt-info">
+                  <div class="info-block">
+                      <span class="info-label">Registration Date</span>
+                      <span class="info-value">${formatDate(registrationResult.registrationDate)}</span>
+                  </div>
+                  <div class="info-block">
+                      <span class="info-label">Semester</span>
+                      <span class="info-value">${semesterDisplay}</span>
+                  </div>
+                  <div class="info-block">
+                      <span class="info-label">Student Email</span>
+                      <span class="info-value">${user?.email || "Student"}</span>
+                  </div>
+                  <div class="info-block">
+                      <span class="info-label">Payment Method</span>
+                      <span class="info-value">${getPaymentMethodDisplay(paymentMethod)}</span>
+                  </div>
+              </div>
+  
+              <div class="items-section">
+                  <div class="section-title">Registered Courses</div>
+                  ${coursesHTML}
+              </div>
+  
+              <div class="totals-section">
+                  <div class="total-row">
+                      <span class="total-label">Total Credit Hours:</span>
+                      <span class="total-value">${totalCredits} Credits</span>
+                  </div>
+                  <div class="total-row">
+                      <span class="total-label">Price per Credit:</span>
+                      <span class="total-value">${formatCurrency(pricePerCreditHour)}</span>
+                  </div>
+                  <div class="total-row">
+                      <span class="total-label">Transaction Date:</span>
+                      <span class="total-value">${formatDateTime(new Date())}</span>
+                  </div>
+                  <div class="total-row">
+                      <span class="total-label">Payment Status:</span>
+                      <span class="total-value" style="color: #059669; font-weight: 700;">PAID</span>
+                  </div>
+                  <div class="total-row final-total">
+                      <span class="total-label">Total Amount:</span>
+                      <span class="total-value">${formatCurrency(totalAmount)}</span>
+                  </div>
+              </div>
+          </div>
+  
+          <div class="receipt-footer">
+              <div class="thank-you">Registration Successful!</div>
+              <div class="footer-text">This is an official registration receipt. For questions, please contact the registrar's office.</div>
+              <button class="print-button" onclick="window.print()">🖨️ Print Receipt</button>
+          </div>
+      </div>
+  </body>
+  </html>
     `;
-
+  
     printWindow.document.write(html);
     printWindow.document.close();
   };
@@ -491,7 +981,6 @@ export default function CoursesPage() {
     setRegistrationResult(null);
   };
 
-  // Render different steps
   if (step === "success" && registrationResult) {
     return (
       <div className="min-h-screen bg-background">
@@ -566,11 +1055,13 @@ export default function CoursesPage() {
                   <div className="flex justify-between">
                     <span>Payment Method:</span>
                     <span className="font-medium capitalize">
-                      {paymentMethod === "card"
-                        ? "Credit/Debit Card"
-                        : paymentMethod === "cash"
-                          ? "Cash Payment"
-                          : "Bank Transfer"}
+                      {paymentMethod === "paymob"
+                        ? "Paymob (Online Payment)"
+                        : paymentMethod === "card"
+                          ? "Credit/Debit Card"
+                          : paymentMethod === "cash"
+                            ? "Cash Payment"
+                            : "Bank Transfer"}
                     </span>
                   </div>
                   <div className="flex justify-between">
@@ -633,15 +1124,76 @@ export default function CoursesPage() {
 
         <main className="container mx-auto px-4 py-8">
           <div className="max-w-4xl mx-auto grid md:grid-cols-3 gap-6">
-            {/* Payment Method Selection */}
             <div className="md:col-span-2">
               <Card>
                 <CardHeader>
                   <CardTitle>Select Payment Method</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  {/* Credit Card Option */}
                   <div
+                    onClick={() => setPaymentMethod("paymob")}
+                    className={`border-2 rounded-lg p-4 cursor-pointer transition-all relative ${
+                      paymentMethod === "paymob"
+                        ? "border-primary bg-primary/5 shadow-lg"
+                        : "border-border hover:border-primary/50"
+                    }`}
+                  >
+                    <div className="absolute top-1 right-2">
+                      <Badge className="bg-green-500 text-white">Recommended</Badge>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`w-12 h-12 rounded-full flex items-center justify-center ${
+                          paymentMethod === "paymob"
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-gradient-to-br from-purple-500 to-pink-500 text-white"
+                        }`}
+                      >
+                        <CreditCard className="h-6 w-6" />
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="font-semibold text-lg">Paymob Payment</h3>
+                        <p className="text-sm text-muted-foreground">
+                          Secure online payment gateway - Cards, Wallets & More
+                        </p>
+                      </div>
+                      {paymentMethod === "paymob" && (
+                        <CheckCircle className="h-5 w-5 text-primary" />
+                      )}
+                    </div>
+
+                    {paymentMethod === "paymob" && (
+                      <div className="mt-4 pt-4 border-t">
+                        <div className="bg-blue-50 rounded-lg p-3 mb-3">
+                          <div className="flex items-start gap-2">
+                            <ExternalLink className="h-4 w-4 text-blue-600 mt-0.5 flex-shrink-0" />
+                            <div className="text-sm text-blue-900">
+                              <p className="font-medium">Secure Redirect</p>
+                              <p className="text-blue-700">
+                                You'll be redirected to Paymob's secure payment page and returned automatically
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="space-y-2 text-sm">
+                          <div className="flex items-center gap-2">
+                            <CheckCircle className="h-4 w-4 text-green-600" />
+                            <span>Credit & Debit Cards</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <CheckCircle className="h-4 w-4 text-green-600" />
+                            <span>Mobile Wallets (Vodafone Cash, etisalat cash, etc.)</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <CheckCircle className="h-4 w-4 text-green-600" />
+                            <span>Installment Plans Available</span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* <div
                     onClick={() => setPaymentMethod("card")}
                     className={`border-2 rounded-lg p-4 cursor-pointer transition-all ${
                       paymentMethod === "card"
@@ -654,7 +1206,7 @@ export default function CoursesPage() {
                         className={`w-12 h-12 rounded-full flex items-center justify-center ${
                           paymentMethod === "card"
                             ? "bg-primary text-primary-foreground"
-                            : "bg-secondary"
+                            : "bg-white"
                         }`}
                       >
                         <CreditCard className="h-6 w-6" />
@@ -704,9 +1256,8 @@ export default function CoursesPage() {
                         </div>
                       </div>
                     )}
-                  </div>
+                  </div> */}
 
-                  {/* Cash Option */}
                   <div
                     onClick={() => setPaymentMethod("cash")}
                     className={`border-2 rounded-lg p-4 cursor-pointer transition-all ${
@@ -720,7 +1271,7 @@ export default function CoursesPage() {
                         className={`w-12 h-12 rounded-full flex items-center justify-center ${
                           paymentMethod === "cash"
                             ? "bg-primary text-primary-foreground"
-                            : "bg-secondary"
+                            : "bg-white"
                         }`}
                       >
                         <Wallet className="h-6 w-6" />
@@ -737,7 +1288,6 @@ export default function CoursesPage() {
                     </div>
                   </div>
 
-                  {/* Bank Transfer Option */}
                   <div
                     onClick={() => setPaymentMethod("bank")}
                     className={`border-2 rounded-lg p-4 cursor-pointer transition-all ${
@@ -751,7 +1301,7 @@ export default function CoursesPage() {
                         className={`w-12 h-12 rounded-full flex items-center justify-center ${
                           paymentMethod === "bank"
                             ? "bg-primary text-primary-foreground"
-                            : "bg-secondary"
+                            : "bg-white"
                         }`}
                       >
                         <Building className="h-6 w-6" />
@@ -781,7 +1331,6 @@ export default function CoursesPage() {
               </Card>
             </div>
 
-            {/* Order Summary */}
             <div>
               <Card className="sticky top-4">
                 <CardHeader>
@@ -827,12 +1376,23 @@ export default function CoursesPage() {
                       {isProcessingPayment ? (
                         <>
                           <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
-                          Processing Payment...
+                          {paymentMethod === "paymob" 
+                            ? "Redirecting to Paymob..."
+                            : "Processing Payment..."}
                         </>
                       ) : (
                         <>
-                          <Lock className="mr-2 h-4 w-4" />
-                          Pay {totalPrice.toFixed(2)} EGP
+                          {paymentMethod === "paymob" ? (
+                            <>
+                              <ExternalLink className="mr-2 h-4 w-4" />
+                              Pay with Paymob
+                            </>
+                          ) : (
+                            <>
+                              <Lock className="mr-2 h-4 w-4" />
+                              Pay {totalPrice.toFixed(2)} EGP
+                            </>
+                          )}
                         </>
                       )}
                     </Button>
@@ -934,7 +1494,7 @@ export default function CoursesPage() {
                   ))}
                 </div>
 
-                <div className="bg-secondary rounded-lg p-6 mt-6">
+                <div className="bg-secondary/50 rounded-lg p-6 mt-6">
                   <div className="space-y-3">
                     <div className="flex justify-between text-lg">
                       <span>Total Credit Hours:</span>
@@ -980,10 +1540,8 @@ export default function CoursesPage() {
     );
   }
 
-  // Browse step (default)
   return (
     <div className="min-h-screen bg-background pb-24">
-      {/* Header */}
       <header className="bg-primary text-primary-foreground border-b">
         <div className="container mx-auto px-4 py-6">
           <div className="flex items-center justify-between">
@@ -1004,27 +1562,26 @@ export default function CoursesPage() {
               Back to Dashboard
             </Button>
           </div>
+          <ChatWidget />
         </div>
       </header>
 
       <main className="container mx-auto px-4 py-8">
-        {/* Registration Disabled Alert */}
         {!isRegistrationEnabled && (
           <Alert variant="destructive" className="mb-6">
             <Lock className="h-5 w-5" />
             <AlertTitle className="text-lg font-semibold">
-              Course Registration Currently Disabled
+              Course Registration Currently Unavailable
             </AlertTitle>
             <AlertDescription className="text-base mt-2">
               Course registration has been temporarily disabled by the
               administration. You can browse available courses, but you cannot
-              register at this time. Please check back later or contact the
-              registrar's office for more information.
+              register at this time. Please check back later or Visit the
+              registrar's office for more information(Required!!).
             </AlertDescription>
           </Alert>
         )}
 
-        {/* Search and Filters */}
         <div className="mb-6 flex flex-col md:flex-row gap-4">
           <div className="flex-1">
             <div className="relative">
@@ -1052,7 +1609,6 @@ export default function CoursesPage() {
           </div>
         </div>
 
-        {/* Course Cards */}
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredCourses.map((course: Course) => {
             const isRegistered = registeredCourseIds.includes(course.id);
@@ -1152,7 +1708,6 @@ export default function CoursesPage() {
         )}
       </main>
 
-      {/* Floating Cart Summary */}
       {selectedCourses.length > 0 && (
         <div className="fixed bottom-0 left-0 right-0 bg-card border-t shadow-lg z-50">
           <div className="container mx-auto px-4 py-4">

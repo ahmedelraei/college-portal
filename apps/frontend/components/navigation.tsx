@@ -1,8 +1,9 @@
 "use client";
 
-import { BookOpen, CreditCard, FileText, Home, Settings } from "lucide-react";
+import { BookOpen, CreditCard, FileText, Home, Settings, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRouter, usePathname } from "next/navigation";
+import { relative } from "path";
 
 export function Navigation() {
   const router = useRouter();
@@ -10,11 +11,11 @@ export function Navigation() {
 
   const navItems = [
     { icon: Home, label: "Dashboard", href: "/dashboard" },
-    { icon: BookOpen, label: "Course Catalog", href: "/courses" },
+    { icon: BookOpen, label: "Course Catalog", href: "https://mam.modern-academy.edu.eg/my/courses.php"},
     { icon: FileText, label: "Registration", href: "/courses" },
-    { icon: CreditCard, label: "Payments", href: "#" },
-    { icon: FileText, label: "Academic Records", href: "#" },
-    { icon: Settings, label: "Settings", href: "#" },
+    { icon: FileText, label: "Moodle", href: "https://mam.modern-academy.edu.eg/my/" },
+    { icon: FileText, label: "Results", href: "http://drfahadkamal-001-site13.atempurl.com/ShowResult" },
+    // { icon: Settings, label: "Settings", href: "#" },
   ];
 
   return (

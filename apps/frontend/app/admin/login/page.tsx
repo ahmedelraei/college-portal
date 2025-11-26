@@ -90,16 +90,12 @@ export default function AdminLoginPage() {
         {/* Admin Header */}
         <div className="text-center mb-8">
           <div className="flex items-center justify-center mb-4">
-            <div className="bg-secondary p-3 rounded-full">
-              <Settings className="h-8 w-8 text-secondary-foreground" />
-            </div>
+            <img
+              src="/mam-logo.png"  // replace with your image path
+              alt="Settings"
+              className="h-40 w-80"
+            />
           </div>
-          <h1 className="text-3xl font-serif font-bold text-foreground mb-2">
-            Modern Academy
-          </h1>
-          <p className="text-muted-foreground font-medium">
-            Administrative Portal
-          </p>
         </div>
 
         {/* Admin Login Card */}

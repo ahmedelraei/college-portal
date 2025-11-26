@@ -14,9 +14,11 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "University Student Portal",
+  title: "Modern Registration System",
   description: "Student registration and academic management system",
-  generator: "v0.app",
+  generator: "XTeam",
+  icons:{icon:"/mam-favicon.ico"
+  },
 };
 
 export default function RootLayout({
