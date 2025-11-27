@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Send, Loader2, X, MessageCircle, Sparkles } from 'lucide-react';
+import { Send, X, MessageCircle, Sparkles, Bot } from 'lucide-react';
 
 interface Message {
   id: string;
@@ -70,7 +70,7 @@ export function ChatWidget() {
       }
 
       const data = await response.json();
-      
+
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
@@ -103,47 +103,68 @@ export function ChatWidget() {
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-6 right-6 z-40 group flex items-center gap-2 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-4 py-2 rounded-full shadow-lg transition-all duration-300 hover:scale-110"
-          title="Chat with us"
+          className="fixed bottom-8 right-8 z-40 group flex items-center gap-3 bg-primary hover:bg-primary/90 text-primary-foreground px-5 py-3 rounded-full shadow-xl shadow-primary/20 transition-all duration-300 hover:scale-105 hover:shadow-2xl hover:shadow-primary/30 ring-1 ring-primary/20"
+          title="اهلا بيك اتفضل اقدر اساعدك ب ايه ؟"
         >
-          <MessageCircle className="w-6 h-6" />
-          <span className="text-sm font-medium">Chat with us</span>
+          <div className="relative">
+            <MessageCircle className="w-5 h-5" />
+            <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-green-400 animate-pulse"></span>
+          </div>
+          <span className="text-sm font-semibold">Chat With Us</span>
         </button>
       )}
 
       {isOpen && (
-        <div className="fixed bottom-6 right-6 z-50 w-96 h-[600px] flex flex-col rounded-2xl shadow-2xl border border-slate-700 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 backdrop-blur-xl overflow-hidden">
+        <div className="fixed bottom-8 right-8 z-50 w-[420px] h-[650px] flex flex-col rounded-3xl shadow-2xl border border-border/50 bg-background/95 backdrop-blur-xl overflow-hidden ring-1 ring-black/5 dark:ring-white/5 animate-in fade-in slide-in-from-bottom-8 duration-500">
           {/* Header */}
-          <div className="relative bg-gradient-to-r from-blue-600 via-purple-600 to-blue-600 text-white p-5 flex items-center justify-between overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-r from-blue-400/10 to-purple-400/10" />
-            <div className="relative z-10">
-              <div className="flex items-center gap-3 mb-1">
-                <div className="p-1.5 bg-white/20 rounded-lg backdrop-blur-sm">
-                  <Sparkles className="w-5 h-5" />
-                </div>
-                <h3 className="font-bold text-lg">Modern AI Assistant</h3>
-              </div>
-              <p className="text-blue-100 text-xs font-medium">Always here to help</p>
+          <div className="relative bg-gradient-to-br from-primary via-primary/95 to-primary/90 text-primary-foreground p-6 overflow-hidden">
+            {/* Abstract Pattern Background */}
+            <div className="absolute inset-0 opacity-10">
+              <svg className="h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <path d="M0 100 C 20 0 50 0 100 100 Z" fill="white" />
+              </svg>
             </div>
-            <button
-              onClick={() => setIsOpen(false)}
-              className="relative z-10 hover:bg-white/20 p-2 rounded-lg transition-all duration-200 hover:scale-110"
-              title="Close chat"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="absolute top-0 right-0 -mt-10 -mr-10 h-40 w-40 rounded-full bg-white/10 blur-3xl"></div>
+
+            <div className="relative z-10 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 bg-white/20 rounded-xl backdrop-blur-sm ring-1 ring-white/30">
+                  <Bot className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-xl tracking-tight">Modern AI Assistant</h3>
+                  <p className="text-primary-foreground/80 text-xs font-medium flex items-center gap-1.5 mt-0.5">
+                    <span className="relative flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-green-400"></span>
+                    </span>
+                    Online & Ready
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsOpen(false)}
+                className="hover:bg-white/20 p-2 rounded-xl transition-all duration-200 hover:scale-110 ring-1 ring-white/20"
+                title="Close chat"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
           {/* Messages Container */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-muted/20">
             {messages.length === 0 && (
               <div className="h-full flex items-center justify-center">
-                <div className="text-center">
-                  <div className="w-14 h-14 rounded-full bg-gradient-to-br from-blue-500/20 to-purple-500/20 flex items-center justify-center mx-auto mb-3">
-                    <Sparkles className="w-7 h-7 text-blue-400" />
+                <div className="text-center max-w-sm">
+                  <div className="w-20 h-20 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-4 ring-1 ring-primary/20">
+                    <Sparkles className="w-10 h-10 text-primary" />
                   </div>
-                  <p className="text-slate-300 text-sm font-medium max-w-xs">
-                    Hi! I'm your AI assistant. Ask me anything!
+                  <h4 className="text-lg font-semibold text-foreground mb-2">
+                    اهلا بيك  اقدر اساعدك ب ايه ؟ 👋
+                  </h4>
+                  <p className="text-muted-foreground text-sm leading-relaxed">
+                    I'm here to help you with any questions about your courses, registration, or the portal. Ask me anything!
                   </p>
                 </div>
               </div>
@@ -152,31 +173,29 @@ export function ChatWidget() {
             {messages.map((message) => (
               <div
                 key={message.id}
-                className={`flex ${
-                  message.role === 'user' ? 'justify-end' : 'justify-start'
-                }`}
+                className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'
+                  } animate-in fade-in slide-in-from-bottom-2 duration-300`}
               >
                 <div
-                  className={`max-w-xs px-4 py-3 rounded-2xl text-sm leading-relaxed ${
-                    message.role === 'user'
-                      ? 'bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-br-none shadow-lg'
-                      : 'bg-slate-800 text-slate-100 border border-slate-700/50 rounded-bl-none backdrop-blur-sm'
-                  }`}
+                  className={`max-w-[85%] px-4 py-3 rounded-2xl text-sm leading-relaxed ${message.role === 'user'
+                    ? 'bg-primary text-primary-foreground rounded-br-md shadow-lg shadow-primary/20'
+                    : 'bg-card text-card-foreground border border-border/50 rounded-bl-md shadow-md ring-1 ring-black/5 dark:ring-white/5'
+                    }`}
                 >
-                  {message.content}
+                  <div className="whitespace-pre-wrap break-words">{message.content}</div>
                 </div>
               </div>
             ))}
 
             {isLoading && (
-              <div className="flex justify-start">
-                <div className="bg-slate-800 text-slate-100 px-4 py-3 rounded-2xl rounded-bl-none border border-slate-700/50 flex items-center gap-2 text-sm backdrop-blur-sm">
+              <div className="flex justify-start animate-in fade-in slide-in-from-bottom-2 duration-300">
+                <div className="bg-card text-card-foreground px-4 py-3 rounded-2xl rounded-bl-md border border-border/50 flex items-center gap-3 text-sm shadow-md ring-1 ring-black/5 dark:ring-white/5">
                   <div className="flex gap-1">
-                    <div className="w-2 h-2 bg-blue-400 rounded-full animate-bounce" />
-                    <div className="w-2 h-2 bg-blue-400 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }} />
-                    <div className="w-2 h-2 bg-blue-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }} />
+                    <div className="w-2 h-2 bg-primary rounded-full animate-bounce" />
+                    <div className="w-2 h-2 bg-primary rounded-full animate-bounce" style={{ animationDelay: '0.1s' }} />
+                    <div className="w-2 h-2 bg-primary rounded-full animate-bounce" style={{ animationDelay: '0.2s' }} />
                   </div>
-                  <span className="text-xs text-slate-400 ml-1">Thinking...</span>
+                  <span className="text-xs text-muted-foreground font-medium">AI is thinking...</span>
                 </div>
               </div>
             )}
@@ -185,24 +204,24 @@ export function ChatWidget() {
           </div>
 
           {/* Input Area */}
-          <div className="bg-slate-900 border-t border-slate-700/50 p-4 backdrop-blur-sm">
-            <div className="flex gap-3">
+          <div className="bg-background border-t border-border/50 p-4 backdrop-blur-sm">
+            <div className="flex gap-2">
               <Input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyPress={handleKeyPress}
                 placeholder="Type your message..."
                 disabled={isLoading}
-                className="bg-slate-800 border-slate-700 text-white placeholder:text-slate-500 h-10 text-sm rounded-full focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500"
+                className="bg-muted/50 border-border/60 text-foreground placeholder:text-muted-foreground h-11 text-sm rounded-full focus-visible:ring-primary/20 focus-visible:border-primary transition-all"
               />
               <Button
                 onClick={handleSubmit}
                 disabled={isLoading || !input.trim()}
                 size="icon"
-                className="h-10 w-10 rounded-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 hover:scale-105"
+                className="h-11 w-11 rounded-full bg-primary hover:bg-primary/90 text-primary-foreground disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 hover:scale-105 shadow-lg shadow-primary/20"
               >
                 {isLoading ? (
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <div className="w-4 h-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
                 ) : (
                   <Send className="w-4 h-4" />
                 )}

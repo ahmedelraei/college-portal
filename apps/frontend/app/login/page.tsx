@@ -71,11 +71,11 @@ export default function LoginPage() {
         {/* University Header */}
         <div className="text-center mb-8">
           <div className="flex items-center justify-center mb-4">
-          <img
-                src="/mam-logo.png"
-                alt="University Logo"
-                className="h-40 w-80"
-              />
+            <img
+              src="/mam-logo.png"
+              alt="University Logo"
+              className="h-40 w-80"
+            />
           </div>
         </div>
 
