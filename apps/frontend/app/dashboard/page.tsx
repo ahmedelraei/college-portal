@@ -6,6 +6,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { Header } from "@/components/header";
 import { Navigation } from "@/components/navigation";
 import { Dashboard } from "@/components/dashboard";
+import { ChatWidget } from '@/components/chat-widget';
+
 
 export default function DashboardPage() {
   const { user, isAuthenticated, isLoading } = useAuth();
@@ -58,6 +60,7 @@ export default function DashboardPage() {
       <Navigation />
       <main className="container mx-auto px-4 py-8">
         <Dashboard />
+        <ChatWidget />
       </main>
     </div>
   );

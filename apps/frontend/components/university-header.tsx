@@ -13,7 +13,7 @@ export function UniversityHeader() {
               <GraduationCap className="h-6 w-6 text-white" />
             </div>
             <div>
-              <h1 className="text-xl font-serif font-bold text-university-navy">Cambridge University</h1>
+              <h1 className="text-xl font-serif font-bold text-university-navy">Modern University</h1>
               <p className="text-sm text-slate-600">Student Portal</p>
             </div>
           </div>
